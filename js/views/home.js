@@ -2,6 +2,26 @@ import { sb, getProfile } from '../supabase.js';
 import { page, $ } from '../ui.js';
 import { html, icon, formatUsdCents, fmtDate, statusBadge, airtimeTemplateIsValid } from '../util.js';
 
+let deferredInstallPrompt = null;
+const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  const card = document.getElementById('installCard');
+  const button = document.getElementById('installBtn');
+  if (card && button && !isInstalled()) {
+    card.hidden = false;
+    button.hidden = false;
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const card = document.getElementById('installCard');
+  if (card) card.hidden = true;
+});
+
 export async function view() {
   const p = await getProfile();
   const since = new Date(); since.setUTCDate(1); since.setUTCMonth(since.getUTCMonth() - 5); since.setUTCHours(0, 0, 0, 0);
@@ -36,7 +56,7 @@ export async function view() {
 
   const main = page('JUSA Airtime', html`
     <section class="home-greeting"><div><p class="eyebrow">JUSA AIRTIME YAKO</p><h2>Hello, ${first}</h2><p class="muted">Scan a scratch card or recharge a number.</p></div></section>
-    <section id="installCard" class="install-card" hidden><span class="install-copy"><strong>Install JUSA Airtime</strong><small>Add JUSA to your home screen.</small></span><button id="installBtn" class="install-button" type="button" hidden>Install</button></section>
+    <section id="installCard" class="install-card" hidden><span class="install-copy"><strong>Install JUSA Airtime</strong><small id="installHint">Add JUSA to your home screen.</small></span><button id="installBtn" class="install-button" type="button" hidden>Install</button></section>
     <section class="monthly-card"><p class="monthly-label">${icon('credit-card', 15)} RECORDED AIRTIME SPEND · THIS MONTH</p><p class="monthly-amount">${formatUsdCents(by[key] || 0)}</p>
       <div class="monthly-card-bottom"><span>${c} confirmed ${c === 1 ? 'recharge' : 'recharges'}</span><span>USD · From saved records</span></div></section>
     <section class="card spend-chart"><div class="section-heading"><h3>Spending trend</h3><span class="muted small">Last 6 months · USD</span></div>
@@ -61,10 +81,36 @@ export async function view() {
         <span class="activity-value">${r.cents !== null ? html`<strong>${formatUsdCents(r.cents)}</strong>` : ''}${statusBadge(r.status)}</span></a>`)}
     </section>`, { back: false, active: '#/home' });
 
-  // install prompt
   const card = $('#installCard', main), btn = $('#installBtn', main);
-  if (!(matchMedia('(display-mode: standalone)').matches || navigator.standalone)) card.hidden = false;
-  let deferred = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.hidden = false; }, { once: true });
-  btn.onclick = () => { if (deferred) { deferred.prompt(); deferred = null; btn.hidden = true; } };
+  const hint = $('#installHint', main);
+  if (!isInstalled()) {
+    card.hidden = false;
+    if (deferredInstallPrompt) btn.hidden = false;
+    else hint.textContent = "Use your browser menu to add JUSA to your home screen.";
+  }
+  btn.onclick = async () => {
+    const prompt = deferredInstallPrompt;
+    if (!prompt) {
+      hint.textContent = "The install prompt is unavailable. Use your browser menu to add JUSA.";
+      btn.hidden = true;
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      deferredInstallPrompt = null;
+      if (choice.outcome === 'accepted') {
+        card.hidden = true;
+        return;
+      }
+      hint.textContent = "Install was dismissed. You can add JUSA from your browser menu later.";
+      btn.hidden = true;
+    } catch (error) {
+      deferredInstallPrompt = null;
+      btn.disabled = false;
+      hint.textContent = "Could not open the install prompt. Use your browser menu to add JUSA.";
+      console.error('Could not open the JUSA install prompt.', error);
+    }
+  };
 }

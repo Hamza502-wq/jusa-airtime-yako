@@ -1,6 +1,6 @@
 // Caches static files for fast loads. Supabase calls are cross-origin and never cached.
-var CACHE = 'jusa-static-v12';
-var FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/ui.js', 'js/util.js', 'js/supabase.js', 'js/config.js', 'assets/jusa-logo.png'];
+var CACHE = 'jusa-static-v13';
+var FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/ui.js', 'js/util.js', 'js/supabase.js', 'js/config.js', 'assets/jusa-logo.png', 'assets/jusa-logo-192.png', 'assets/jusa-logo-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(FILES.map(function (f) { return c.add(f).catch(function () {}); })); }));
   self.skipWaiting();
