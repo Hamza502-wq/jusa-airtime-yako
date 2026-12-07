@@ -1,0 +1,13 @@
+{
+  "name": "JUSA Airtime Yako",
+  "short_name": "JUSA",
+  "description": "Scan. Dial. Recharge.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F6F8",
+  "theme_color": "#08266D",
+  "icons": [
+    { "src": "assets/jusa-logo.png", "sizes": "768x768", "type": "image/png", "purpose": "any" }
+  ]
+}
